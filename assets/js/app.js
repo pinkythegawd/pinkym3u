@@ -356,6 +356,65 @@ $("copyAll").addEventListener("click", () => {
 })();
 
 /* ============================================================
+   HERO TYPEWRITER — types the headline as soon as the page loads
+   ============================================================ */
+(function typeHero() {
+  const target = $("typeTarget"), caret = $("caret");
+  if (!target || !caret) return;
+  const text = target.textContent;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { caret.classList.add("done"); return; }
+  target.textContent = "";
+  let i = 0;
+  const step = () => {
+    target.textContent = text.slice(0, ++i);
+    if (i < text.length) setTimeout(step, 60 + Math.random() * 55);
+    else setTimeout(() => caret.classList.add("done"), 1100);
+  };
+  setTimeout(step, 450);
+})();
+
+/* ============================================================
+   HERO MOCKUP — clicking a download icon demos the download popup
+   ============================================================ */
+const MOCK_FILES = ["pinkym3u-live-tv.m3u", "pinkym3u-movies.m3u", "pinkym3u-tv-shows.m3u", "pinkym3u-full-playlist.m3u"];
+let popupTimer;
+function showDownloadPopup(file) {
+  const p = $("dlPopup");
+  if (file) $("dlpFile").textContent = file;
+  p.classList.add("show");
+  clearTimeout(popupTimer);
+  popupTimer = setTimeout(() => p.classList.remove("show"), 3400);
+}
+document.querySelectorAll(".mock-row .dl").forEach((el, i) => {
+  el.setAttribute("role", "button");
+  el.setAttribute("tabindex", "0");
+  el.setAttribute("aria-label", "Demo: download " + MOCK_FILES[i]);
+  el.addEventListener("click", () => showDownloadPopup(MOCK_FILES[i]));
+  el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showDownloadPopup(MOCK_FILES[i]); } });
+});
+
+/* ============================================================
+   GITHUB CARD — animated starry sky (blue & black night sky)
+   ============================================================ */
+(function starrySky() {
+  const holder = $("ghStars");
+  if (!holder) return;
+  const n = 75;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("i");
+    s.className = "star";
+    const big = Math.random() < 0.1;
+    const size = big ? 3 : (Math.random() * 1.6 + 0.8).toFixed(2);
+    s.style.cssText =
+      `left:${(Math.random() * 100).toFixed(2)}%;top:${(Math.random() * 100).toFixed(2)}%;` +
+      `width:${size}px;height:${size}px;` +
+      `animation-duration:${(1.5 + Math.random() * 3.5).toFixed(2)}s;` +
+      `animation-delay:${(Math.random() * 4).toFixed(2)}s;`;
+    holder.appendChild(s);
+  }
+})();
+
+/* ============================================================
    Demo playlist (sample data for trying the tool)
    ============================================================ */
 const DEMO_M3U = `#EXTM3U

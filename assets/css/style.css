@@ -166,7 +166,47 @@ input, textarea { font-family: inherit; }
 .tag.series { color: var(--cyan); background: rgba(34,211,238,.1); border: 1px solid rgba(34,211,238,.25); }
 .mock-row .nm { font-size: .86rem; color: var(--text-2); font-weight: 500; }
 .mock-row .nm small { display: block; font-size: .66rem; color: var(--text-3); }
-.mock-row .dl { margin-left: auto; color: var(--text-3); }
+.mock-row .dl { margin-left: auto; color: var(--text-3); cursor: pointer; padding: 6px; border-radius: 9px; transition: .15s; }
+.mock-row .dl:hover { color: var(--pink); background: rgba(255, 79, 216, .14); transform: translateY(1px); }
+
+/* Typewriter caret */
+.caret {
+  display: inline-block; width: 4px; height: .88em; margin-left: 8px; border-radius: 3px;
+  background: var(--grad); vertical-align: baseline;
+  animation: blink 1s step-end infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+.caret.done { animation: fadeCaret .45s forwards; }
+@keyframes fadeCaret { to { opacity: 0; width: 0; margin-left: 0; } }
+
+/* Step-3 download illustration animations */
+.dl-arrow { animation: bob 1.7s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+.dl-progress { transform-origin: 46px 83.5px; animation: fillBar 2.4s ease-in-out infinite; }
+@keyframes fillBar { 0% { transform: scaleX(.15); } 55% { transform: scaleX(1); } 75% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: .15; } }
+
+/* Demo download popup (hero mockup) */
+.dl-popup {
+  position: fixed; top: 84px; right: 22px; z-index: 150;
+  display: flex; gap: 14px; align-items: center; max-width: 330px;
+  background: linear-gradient(160deg, var(--card-2), var(--bg-2));
+  border: 1px solid rgba(52, 211, 153, .4); border-radius: 16px; padding: 15px 20px;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .7), 0 0 34px rgba(52, 211, 153, .14);
+  transform: translateX(calc(100% + 60px)); opacity: 0;
+  transition: transform .4s cubic-bezier(.2, .9, .3, 1.15), opacity .3s;
+}
+.dl-popup.show { transform: none; opacity: 1; }
+.dlp-icon {
+  width: 42px; height: 42px; border-radius: 13px; flex-shrink: 0;
+  background: linear-gradient(135deg, #34d399, #059669);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 8px 20px -4px rgba(52, 211, 153, .5);
+}
+.dlp-icon svg { width: 21px; height: 21px; color: #fff; }
+.dlp-body b { display: block; font-family: var(--font-head); font-size: .98rem; color: var(--green); }
+.dlp-body span { display: block; font-family: var(--font-mono); font-size: .72rem; color: var(--text-2); margin: 3px 0 4px; }
+.dlp-body em { font-style: normal; font-size: .68rem; color: var(--text-3); }
+@media (max-width: 520px) { .dl-popup { right: 12px; left: 12px; max-width: none; } }
 
 /* ============ Sections ============ */
 section { padding: 90px 0; }
@@ -346,11 +386,28 @@ section { padding: 90px 0; }
 .about-text p { color: var(--text-2); margin-bottom: 16px; font-size: .98rem; }
 .about-text .links { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
 
+/* Starry-night sky card (blue & black with animated stars) */
 .gh-card {
-  background: linear-gradient(165deg, var(--card-2), var(--bg-2)); border: 1px solid var(--border-2);
-  border-radius: 22px; padding: 30px; box-shadow: var(--shadow); position: relative; overflow: hidden;
+  background:
+    radial-gradient(ellipse 90% 55% at 18% -5%, rgba(37, 74, 160, .5) 0%, transparent 62%),
+    radial-gradient(ellipse 75% 65% at 92% 108%, rgba(30, 58, 138, .55) 0%, transparent 58%),
+    linear-gradient(180deg, #0b1433 0%, #060b20 52%, #020409 100%);
+  border: 1px solid #24345f;
+  border-radius: 22px; padding: 30px; box-shadow: 0 20px 60px -20px rgba(37, 74, 160, .35), var(--shadow); position: relative; overflow: hidden;
 }
-.gh-card::before { content: ""; position: absolute; top: -70px; left: -70px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(255,79,216,.22), transparent 70%); }
+.gh-card > * { position: relative; z-index: 1; }
+.gh-card .stars { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.gh-card .star {
+  position: absolute; background: #dfe9ff; border-radius: 50%;
+  box-shadow: 0 0 6px 1px rgba(150, 185, 255, .55);
+  animation: twinkle 3s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: .12; transform: scale(.75); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+.gh-avatar { border: 3px solid transparent; background: linear-gradient(#0b1433, #0b1433) padding-box, var(--grad) border-box; }
+.gh-stat { background: rgba(148, 180, 255, .07); border-color: #24345f; }
 .gh-head { display: flex; gap: 20px; align-items: center; margin-bottom: 20px; }
 .gh-avatar {
   width: 86px; height: 86px; border-radius: 50%; border: 3px solid transparent;
