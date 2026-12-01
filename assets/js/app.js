@@ -46,26 +46,88 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
 }
 
-/* ---------- CORS proxies (tried in order) ---------- */
-const PROXIES = [
-  (u) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-  (u) => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
-  (u) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
+/* ---------- Fetch methods (tried in order) ----------
+   1. Direct browser fetch — works when the provider sends CORS headers
+   2. Public CORS proxies — server-side fetch, also bypasses local firewalls
+   3. r.jina.ai reader — reaches hosts over HTTPS when others can't      */
+const FETCHERS = [
+  { name: "direct", build: (u) => u, post: (t) => t },
+  { name: "allorigins", build: (u) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`, post: (t) => t },
+  { name: "corsproxy", build: (u) => `https://corsproxy.io/?url=${encodeURIComponent(u)}`, post: (t) => t },
+  { name: "codetabs", build: (u) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`, post: (t) => t },
+  {
+    name: "jina",
+    build: (u) => `https://r.jina.ai/${u}`,
+    post: (t) => {
+      // jina wraps plain text with a small header — strip it
+      const m = t.indexOf("Markdown Content:");
+      return m > -1 ? t.slice(m + 17).trim() : t;
+    },
+  },
 ];
 
+/* ---------- Smart error diagnosis ---------- */
+function diagnoseBody(text) {
+  if (!text) return null;
+  const t = text.slice(0, 20000).toLowerCase();
+  if (/fortiguard|web filter violation|internet usage policy|category:\s*unrated/.test(t))
+    return "🔒 Your network's firewall (FortiGuard web filter) is blocking this link — IPTV provider URLs are a commonly filtered category. Try: ① a different network (e.g. mobile hotspot), ② a VPN, ③ open the link in your browser, save the file, and paste its text in the “Paste M3U Text” tab.";
+  if (/access denied|you have tried to access a web page that is in violation|blocked by (your )?(network|isp|firewall)|contentfilter|content filter|site blocked|web category/.test(t))
+    return "🔒 Your network, ISP or a firewall blocked this link. Try a different network (mobile hotspot), a VPN, or paste the playlist text via the “Paste M3U Text” tab.";
+  if (/user (not found|not active|does not exist)|invalid (username|credentials)|incorrect username|wrong password|authentication failed|auth failed/.test(t))
+    return "⛔ The provider rejected these credentials — the username/password in the link looks wrong, expired or banned. Check your link or ask your IPTV provider for a fresh one.";
+  if (/(account|subscription|line).{0,30}(expired|banned|disabled)/.test(t))
+    return "⛔ This provider account appears expired or banned. Contact your IPTV provider to renew it.";
+  return null;
+}
+
+/* Try every fetch method against one URL. Returns plain text or throws a helpful error. */
 async function fetchText(url) {
-  for (const wrap of PROXIES) {
+  const notes = [];
+  const diagErrors = [];
+  const isMixedBlocked = window.location.protocol === "https:" && /^http:/i.test(url);
+  for (const p of FETCHERS) {
+    if (p.name === "direct" && isMixedBlocked) { notes.push("direct: skipped (HTTPS page can't request HTTP urls)"); continue; }
     try {
       const ctrl = new AbortController();
-      const kill = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(wrap(url), { signal: ctrl.signal });
+      const kill = setTimeout(() => ctrl.abort(), 30000);
+      const res = await fetch(p.build(url), { signal: ctrl.signal });
       clearTimeout(kill);
-      if (!res.ok) continue;
-      const text = await res.text();
-      if (text && text.trim().length > 0) return text;
-    } catch (_) { /* try next proxy */ }
+      let text = await res.text();
+      if (res.ok && text && text.trim().length > 0) {
+        text = p.post(text);
+        if (text.trim().length > 0) return text;
+      }
+      notes.push(`${p.name}: HTTP ${res.status}`);
+      const diag = diagnoseBody(text);
+      if (diag) diagErrors.push(diag);
+    } catch (e) {
+      notes.push(`${p.name}: ${e.name === "AbortError" ? "timed out" : "unreachable"}`);
+    }
   }
-  throw new Error("All fetch methods failed — the host may be blocking proxies or is offline.");
+  // Firewall filter pages come back as a normal 403 HTML — diagnose takes priority
+  if (diagErrors.length) throw new Error(diagErrors[0]);
+  throw new Error(`All fetch methods failed (${notes.slice(0, 3).join(" · ")}) — the provider may be offline, blocking proxy/datacenter IPs, or geo-restricted. Test the link in your browser or VLC player first — if it works there, use the “Paste M3U Text” tab instead.`);
+}
+
+/* Fetch a playlist URL — automatically retries the HTTPS version when HTTP fails. */
+async function fetchPlaylistSmart(url) {
+  try {
+    return await fetchText(url);
+  } catch (e) {
+    if (/^http:/i.test(url)) {
+      showStatus("load", "HTTP blocked — retrying automatically over HTTPS…", true);
+      const httpsUrl = url.replace(/^http:/i, "https:");
+      try {
+        return await fetchText(httpsUrl);
+      } catch (e2) {
+        // prefer the more helpful of the two errors
+        const better = /🔒|⛔/.test(String(e.message)) ? e.message : (/🔒|⛔/.test(String(e2.message)) ? e2.message : e2.message);
+        throw new Error(better);
+      }
+    }
+    throw e;
+  }
 }
 
 /* ============================================================
@@ -193,10 +255,11 @@ $("extractBtn").addEventListener("click", async () => {
     if (!urls.length) return showStatus("err", "⚠ Paste at least one M3U link first.");
     showStatus("load", `Fetching playlist${urls.length > 1 ? `s (${urls.length})` : ""}…`, true);
     try {
-      const parts = await Promise.all(urls.map(u => fetchText(u)));
+      const parts = await Promise.all(urls.map(u => fetchPlaylistSmart(u)));
       raw = parts.join("\n");
     } catch (e) {
-      return showStatus("err", `❌ ${e.message} Tip: open the link in a browser and paste the text in the “Paste M3U” tab instead.`);
+      const fallback = /Paste M3U Text/i.test(e.message) ? "" : " 💡 Always-available fallback: open the link in your browser, copy the text, and use the “Paste M3U Text” tab.";
+      return showStatus("err", `❌ ${e.message}${fallback}`);
     }
   } else {
     raw = $("pasteArea").value.trim();
