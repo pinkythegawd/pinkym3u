@@ -356,6 +356,26 @@ $("copyAll").addEventListener("click", () => {
 })();
 
 /* ============================================================
+   MOBILE MENU (hamburger)
+   ============================================================ */
+(function mobileMenu() {
+  const btn = $("menuBtn"), menu = $("mobileMenu");
+  if (!btn || !menu) return;
+  const setOpen = (open) => {
+    menu.classList.toggle("open", open);
+    btn.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", String(open));
+    btn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  };
+  btn.addEventListener("click", (e) => { e.stopPropagation(); setOpen(!menu.classList.contains("open")); });
+  menu.querySelectorAll("a").forEach(a => a.addEventListener("click", () => setOpen(false)));
+  document.addEventListener("click", (e) => {
+    if (menu.classList.contains("open") && !menu.contains(e.target) && e.target !== btn) setOpen(false);
+  });
+  window.addEventListener("resize", () => { if (window.innerWidth > 820) setOpen(false); });
+})();
+
+/* ============================================================
    HERO TYPEWRITER — types the headline as soon as the page loads
    ============================================================ */
 (function typeHero() {
