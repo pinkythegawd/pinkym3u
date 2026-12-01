@@ -384,13 +384,22 @@ $("copyAll").addEventListener("click", () => {
   const text = target.textContent;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { caret.classList.add("done"); return; }
   target.textContent = "";
+  caret.style.visibility = "visible";
   let i = 0;
   const step = () => {
-    target.textContent = text.slice(0, ++i);
-    if (i < text.length) setTimeout(step, 60 + Math.random() * 55);
-    else setTimeout(() => caret.classList.add("done"), 1100);
+    // Computer-typing feel: variable speed, slight pause on spaces
+    const ch = text[i] || "";
+    target.textContent += ch;
+    i++;
+    if (i < text.length) {
+      const pause = ch === " " ? 220 : 0;
+      setTimeout(step, pause + 95 + Math.random() * 105);
+    } else {
+      // Let the caret blink for a moment, then fade it out
+      setTimeout(() => caret.classList.add("done"), 1600);
+    }
   };
-  setTimeout(step, 450);
+  setTimeout(step, 550);
 })();
 
 /* ============================================================
